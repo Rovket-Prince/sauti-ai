@@ -1,981 +1,341 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sauti-AI | Empowering African Voices</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <style>
-        /* Color Palette & Custom Variables */
-        :root {
-            --bg-dark: #0B0F19;        
-            --bg-card: #151D30;        
-            --primary-neon: #00FF87;   
-            --secondary-blue: #0066FF; 
-            --text-main: #FFFFFF;
-            --text-muted: #8F9CAE;
-            --transition-fast: all 0.3s ease;
-            --transition-smooth: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-            
-            /* WhatsApp-inspired Theme Tweaks for Dark Mode */
-            --wa-outbound: #005c4b;
-            --wa-inbound: #202c33;
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            scroll-behavior: smooth;
-        }
-
-        body {
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            overflow-x: hidden;
-        }
-
-        .highlight {
-            background: linear-gradient(45deg, var(--primary-neon), var(--secondary-blue));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        /* SPA View Management */
-        .app-view {
-            display: none;
-            opacity: 0;
-            transform: translateY(20px);
-            transition: var(--transition-smooth);
-        }
-
-        .app-view.active-view {
-            display: block;
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        /* Navbar styling */
-        .navbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 1.5rem 8%;
-            background: rgba(11, 15, 25, 0.8);
-            backdrop-filter: blur(10px);
-            position: fixed;
-            width: 100%;
-            top: 0;
-            z-index: 1000;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        }
-
-        .logo {
-            font-size: 1.5rem;
-            font-weight: 700;
-            letter-spacing: 1px;
-            cursor: pointer;
-        }
-        .logo span { color: var(--primary-neon); }
-
-        .nav-links {
-            display: flex;
-            list-style: none;
-            align-items: center;
-            gap: 2rem;
-        }
-
-        .nav-links a {
-            color: var(--text-muted);
-            text-decoration: none;
-            font-weight: 500;
-            transition: var(--transition-fast);
-        }
-
-        .nav-links a:hover {
-            color: var(--primary-neon);
-        }
-
-        /* Buttons */
-        .btn {
-            padding: 0.8rem 1.6rem;
-            border-radius: 30px;
-            font-weight: 600;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            cursor: pointer;
-            border: none;
-            transition: var(--transition-fast);
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, var(--primary-neon), #00E1D9);
-            color: #000;
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(0, 255, 135, 0.3);
-        }
-
-        .btn-secondary {
-            background: rgba(0, 102, 255, 0.15);
-            color: var(--secondary-blue);
-            border: 1px solid rgba(0, 102, 255, 0.3);
-        }
-
-        .btn-secondary:hover {
-            background: var(--secondary-blue);
-            color: #fff;
-        }
-
-        .btn-outline {
-            border: 1px solid var(--text-muted);
-            color: var(--text-main);
-            background: transparent;
-        }
-
-        .btn-outline:hover {
-            border-color: var(--primary-neon);
-            color: var(--primary-neon);
-        }
-
-        /* DESIGN 1: LANDING PAGE SPECIFIC STYLES */
-        .hero {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            padding: 0 8%;
-            padding-top: 100px;
-        }
-
-        .hero-container {
-            display: grid;
-            grid-template-columns: 1.2fr 0.8fr;
-            gap: 2rem;
-            align-items: center;
-            width: 100%;
-        }
-
-        .badge {
-            background: rgba(0, 255, 135, 0.1);
-            color: var(--primary-neon);
-            padding: 0.4rem 1rem;
-            border-radius: 20px;
-            font-size: 0.85rem;
-            font-weight: 600;
-            border: 1px solid rgba(0, 255, 135, 0.2);
-            display: inline-block;
-            margin-bottom: 1.5rem;
-        }
-
-        .hero-content h1 {
-            font-size: 3.5rem;
-            line-height: 1.2;
-            margin-bottom: 1.5rem;
-        }
-
-        .hero-content p {
-            color: var(--text-muted);
-            font-size: 1.1rem;
-            line-height: 1.6;
-            margin-bottom: 2.5rem;
-            max-width: 550px;
-        }
-
-        .hero-actions { display: flex; gap: 1rem; }
-
-        .hero-visual { display: flex; justify-content: center; }
-
-        .abstract-globe {
-            position: relative;
-            width: 250px;
-            height: 250px;
-            background: radial-gradient(circle, rgba(0,102,255,0.2) 0%, rgba(11,15,25,0) 70%);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        .globe-icon {
-            font-size: 5rem;
-            color: var(--secondary-blue);
-            z-index: 2;
-            filter: drop-shadow(0 0 15px rgba(0, 102, 255, 0.6));
-        }
-
-        .pulse-ring {
-            position: absolute;
-            border: 2px solid var(--primary-neon);
-            border-radius: 50%;
-            width: 100%;
-            height: 100%;
-            opacity: 0;
-            animation: pulse 3s infinite linear;
-        }
-
-        .delay-1 { animation-delay: 1s; }
-        .delay-2 { animation-delay: 2s; }
-
-        @keyframes pulse {
-            0% { transform: scale(0.6); opacity: 0; }
-            50% { opacity: 0.4; }
-            100% { transform: scale(1.4); opacity: 0; }
-        }
-
-        .steps-section {
-            padding: 6rem 8%;
-            background: linear-gradient(180deg, var(--bg-dark) 0%, var(--bg-card) 50%, var(--bg-dark) 100%);
-            text-align: center;
-        }
-
-        .steps-section h2 { font-size: 2.5rem; margin-bottom: 4rem; }
-
-        .steps-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 2rem;
-        }
-
-        .step-card {
-            background: rgba(21, 29, 48, 0.5);
-            border: 1px solid rgba(255, 255, 255, 0.03);
-            padding: 3rem 2rem;
-            border-radius: 16px;
-            transition: var(--transition-fast);
-        }
-
-        .step-card:hover {
-            transform: translateY(-5px);
-            border-color: rgba(0, 102, 255, 0.3);
-            background: rgba(21, 29, 48, 0.8);
-        }
-
-        .step-icon { font-size: 2.5rem; color: var(--primary-neon); margin-bottom: 1.5rem; }
-        .step-card h3 { margin-bottom: 1rem; font-size: 1.3rem; }
-        .step-card p { color: var(--text-muted); font-size: 0.95rem; line-height: 1.6; }
-
-        .record-container-section {
-            padding: 4rem 8% 8rem 8%;
-            display: flex;
-            justify-content: center;
-        }
-
-        .record-box {
-            background: var(--bg-card);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 24px;
-            width: 100%;
-            max-width: 700px;
-            padding: 3.5rem 2rem;
-            text-align: center;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
-        }
-
-        .record-box h2 { font-size: 2rem; margin-bottom: 0.5rem; }
-        .instruction { color: var(--text-muted); margin-bottom: 2rem; }
-
-        #accent-select, .prototype-select {
-            background: var(--bg-dark);
-            color: var(--text-main);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            padding: 1rem 1.5rem;
-            border-radius: 12px;
-            width: 100%;
-            max-width: 350px;
-            font-size: 1rem;
-            outline: none;
-            cursor: pointer;
-            margin-bottom: 2rem;
-            transition: var(--transition-fast);
-        }
-
-        #accent-select:focus, .prototype-select:focus { border-color: var(--secondary-blue); }
-
-        .prompt-display {
-            background: rgba(11, 15, 25, 0.6);
-            border-left: 4px solid var(--primary-neon);
-            padding: 2rem;
-            border-radius: 8px;
-            margin-bottom: 3rem;
-        }
-
-        #prompt-text { font-size: 1.25rem; font-style: italic; line-height: 1.6; }
-
-        .record-interface { display: flex; flex-direction: column; align-items: center; gap: 1.5rem; }
-
-        .record-circle {
-            width: 90px;
-            height: 90px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #0066FF, #0052cc);
-            border: none;
-            color: white;
-            font-size: 2rem;
-            cursor: pointer;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            box-shadow: 0 0 0 0 rgba(0, 102, 255, 0.5);
-            transition: var(--transition-fast);
-        }
-
-        .record-circle:hover { transform: scale(1.05); }
-
-        .record-circle.recording {
-            background: linear-gradient(135deg, #ff3333, #cc0000);
-            animation: recordPulse 1.5s infinite;
-        }
-
-        @keyframes recordPulse {
-            0% { box-shadow: 0 0 0 0 rgba(255, 51, 51, 0.4); }
-            70% { box-shadow: 0 0 0 20px rgba(255, 51, 51, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(255, 51, 51, 0); }
-        }
-
-        #status-text, #proto-status-text { font-weight: 500; font-size: 0.95rem; color: var(--text-muted); }
-
-        .wave-container { display: none; align-items: center; justify-content: center; height: 30px; gap: 4px; }
-        .wave-container.active { display: flex; }
-
-        .stroke {
-            display: block;
-            background: var(--primary-neon);
-            height: 100%;
-            width: 4px;
-            border-radius: 10px;
-            animation: waveAnimation 1.2s infinite ease-in-out;
-        }
-        .stroke:nth-child(1) { animation-delay: 0s; }
-        .stroke:nth-child(2) { animation-delay: 0.3s; }
-        .stroke:nth-child(3) { animation-delay: 0.6s; }
-        .stroke:nth-child(4) { animation-delay: 0.9s; }
-        .stroke:nth-child(5) { animation-delay: 0.2s; }
-
-        @keyframes waveAnimation {
-            0% { height: 5px; }
-            50% { height: 30px; }
-            100% { height: 5px; }
-        }
-
-        /* DESIGN 2: NEW WHATSAPP-STYLE CHAT LAYOUT */
-        .proto-wrapper {
-            min-height: 100vh;
-            padding-top: 100px;
-            padding-bottom: 2rem;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding-inline: 5%;
-        }
-
-        .whatsapp-container {
-            width: 100%;
-            max-width: 750px;
-            height: 780px;
-            background: var(--bg-card);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 24px;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            box-shadow: 0 30px 60px rgba(0,0,0,0.6);
-        }
-
-        /* Chat Window Header */
-        .chat-window-header {
-            background: rgba(11, 15, 25, 0.8);
-            padding: 1rem 1.5rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        }
-
-        .chat-profile-meta {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-        }
-
-        .avatar-glow {
-            width: 45px;
-            height: 45px;
-            background: linear-gradient(135deg, var(--primary-neon), var(--secondary-blue));
-            border-radius: 50%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            color: #000;
-            font-weight: bold;
-        }
-
-        .profile-status h3 { font-size: 1.05rem; font-weight: 600; }
-        .profile-status p { font-size: 0.8rem; color: var(--primary-neon); display: flex; align-items: center; gap: 0.3rem; }
-        .profile-status p span { width: 6px; height: 6px; background: var(--primary-neon); border-radius: 50%; display: inline-block; box-shadow: 0 0 6px var(--primary-neon); }
-
-        /* Scrollable Message Feed Area */
-        .whatsapp-feed {
-            flex-grow: 1;
-            padding: 2rem 1.5rem;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 1.2rem;
-            background-image: radial-gradient(rgba(255,255,255,0.02) 1px, transparent 0);
-            background-size: 24px 24px;
-            background-color: rgba(11, 15, 25, 0.3);
-        }
-
-        /* Clean Message Bubble Hierarchies */
-        .wa-bubble {
-            max-width: 75%;
-            padding: 0.9rem 1.2rem;
-            border-radius: 16px;
-            font-size: 0.95rem;
-            line-height: 1.5;
-            position: relative;
-            animation: slideUpIn 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
-            display: flex;
-            flex-direction: column;
-            gap: 0.4rem;
-        }
-
-        /* Sent Voice Note Structure (Right-aligned) */
-        .wa-bubble.user-sent {
-            background-color: var(--wa-outbound);
-            color: #fff;
-            align-self: flex-end;
-            border-top-right-radius: 2px;
-        }
-
-        /* Received AI Response Structure (Left-aligned) */
-        .wa-bubble.ai-received {
-            background-color: var(--wa-inbound);
-            color: #e4e4e7;
-            align-self: flex-start;
-            border-top-left-radius: 2px;
-            border-left: 3px solid var(--primary-neon);
-        }
-
-        .bubble-meta {
-            font-size: 0.75rem;
-            color: rgba(255, 255, 255, 0.4);
-            align-self: flex-end;
-            margin-top: 0.2rem;
-        }
-
-        .audio-wave-placeholder {
-            display: flex;
-            align-items: center;
-            gap: 0.8rem;
-            background: rgba(0, 0, 0, 0.15);
-            padding: 0.5rem 0.8rem;
-            border-radius: 8px;
-            margin-bottom: 0.2rem;
-        }
-
-        @keyframes slideUpIn {
-            from { opacity: 0; transform: translateY(12px) scale(0.98); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-
-        /* Bottom Consolidated Action Control System */
-        .whatsapp-footer-controls {
-            background: rgba(11, 15, 25, 0.9);
-            padding: 1.5rem;
-            border-top: 1px solid rgba(255, 255, 255, 0.05);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 1rem;
-        }
-
-        .controls-row {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 1.5rem;
-        }
-
-        .proto-select-wrapper {
-            flex: 1;
-            max-width: 240px;
-        }
-
-        .whatsapp-footer-controls .prototype-select {
-            margin-bottom: 0;
-            padding: 0.7rem 1rem;
-            font-size: 0.9rem;
-            width: 100%;
-        }
-
-        /* Centered Compact Mic System Trigger */
-        .proto-record-circle {
-            width: 70px;
-            height: 70px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, var(--primary-neon), #00D1B2);
-            border: none;
-            color: #000;
-            font-size: 1.5rem;
-            cursor: pointer;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            box-shadow: 0 4px 15px rgba(0, 255, 135, 0.3);
-            transition: var(--transition-fast);
-        }
-
-        .proto-record-circle:hover { transform: scale(1.08); }
-        
-        .proto-record-circle.recording {
-            background: linear-gradient(135deg, #ff3333, #cc0000);
-            color: #fff;
-            animation: recordPulse 1.5s infinite;
-        }
-
-        /* Footer Adjustments */
-        footer {
-            text-align: center;
-            padding: 3rem;
-            border-top: 1px solid rgba(255, 255, 255, 0.05);
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
-
-        @media(max-width: 900px) {
-            .hero-container { grid-template-columns: 1fr; }
-            .hero-content p { margin-left: auto; margin-right: auto; }
-            .hero-actions { justify-content: center; }
-            .hero-visual { display: none; }
-            .hero-content h1 { font-size: 2.5rem; }
-            .whatsapp-container { height: 680px; }
-        }
-    </style>
+<meta charset="utf-8">
+<title>Sauti AI: African Voice Project</title>
+<meta name="claude:search" content="A mobile-first prototype of a voice collection website for African languages and accents. A contributor reads a short consent, picks the languages they speak, then records themselves answering open prompts in noisy real-world places. Indigo and orange look inspired by adire cloth. Similar to Common Voice.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f8f5ee;--surface:#fffdf9;--ink:#12302b;--muted:#5d6e68;--line:#e2dac8;
+  --brand:#0f4c43;--brand-ink:#ffffff;--rec:#c9561e;--ok:#1a9a6a;--chip:#eee6d4;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#0b1a17;--surface:#12251f;--ink:#f3eee2;--muted:#9db3ab;--line:#24413a;--brand:#2fd9a4;--brand-ink:#06201a;--rec:#f08a3c;--ok:#3fd495;--chip:#1a342d;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#0b1a17;--surface:#12251f;--ink:#f3eee2;--muted:#9db3ab;--line:#24413a;--brand:#2fd9a4;--brand-ink:#06201a;--rec:#f08a3c;--ok:#3fd495;--chip:#1a342d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Instrument Sans",system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(2.3rem,9vw,3.6rem);font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(1.7rem,6vw,2.2rem);font-weight:800;letter-spacing:-.01em}
+p{margin:0 0 1rem}
+.wrap{max-width:620px;margin:0 auto;padding:18px 20px 56px}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 0 14px}
+.logo{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:1.5rem;color:var(--brand);display:flex;align-items:center;gap:8px}
+.logo i{width:22px;height:22px;border-radius:50%;border:3px solid var(--rec);box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--brand)}
+.theme{background:none;border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:6px 12px;font:inherit;font-size:.85rem;cursor:pointer}
+.bar{height:5px;background:var(--chip);border-radius:9px;overflow:hidden;margin-bottom:26px}
+.bar b{display:block;height:100%;width:0;background:var(--brand);transition:width .4s}
+.screen{display:none}.screen.on{display:block}
+.hero{display:block;width:100%;max-width:340px;height:auto;margin:0 auto 22px;border-radius:20px}
+.lead{color:var(--muted);font-size:1.12rem;max-width:34em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;padding:15px 26px;font:600 1.05rem "Instrument Sans",sans-serif;background:var(--brand);color:var(--brand-ink);cursor:pointer;min-height:52px}
+.btn.ghost{background:transparent;color:var(--brand);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.full{width:100%}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+:focus-visible{outline:3px solid var(--rec);outline-offset:3px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
+.points{list-style:none;padding:0;margin:20px 0}
+.points li{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.points li:last-child{border:0}
+.points svg{flex:none;margin-top:3px;color:var(--ok)}
+.check{display:flex;gap:12px;align-items:flex-start;margin:18px 0;cursor:pointer}
+.check input{width:24px;height:24px;accent-color:var(--brand);flex:none;margin-top:2px}
+.small{font-size:.88rem;color:var(--muted)}
+fieldset{border:0;padding:0;margin:0 0 24px}
+legend{font-weight:600;margin-bottom:4px;padding:0}
+.hint{color:var(--muted);font-size:.9rem;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:9px}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label{padding:10px 16px;border-radius:99px;background:var(--chip);border:1.5px solid transparent;cursor:pointer;font-weight:500;user-select:none}
+.chips input:checked+label{background:var(--brand);color:var(--brand-ink)}
+.chips input:focus-visible+label{outline:3px solid var(--rec);outline-offset:2px}
+select{width:100%;padding:13px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.prompt{padding:24px 22px;margin-bottom:18px}
+.prompt p{font-family:"Bricolage Grotesque",sans-serif;font-weight:600;font-size:1.5rem;line-height:1.25;margin:0 0 10px}
+.link{background:none;border:0;color:var(--brand);font:600 .95rem inherit;font-family:inherit;padding:6px 0;cursor:pointer;text-decoration:underline}
+.stage{position:relative;display:grid;place-items:center;height:250px;margin:6px 0 4px}
+.ring{position:absolute;border-radius:50%;border:2px solid var(--brand);opacity:.18;transition:transform .09s linear,opacity .09s;width:104px;height:104px}
+.ring:nth-child(2){width:140px;height:140px}.ring:nth-child(3){width:180px;height:180px}.ring:nth-child(4){width:222px;height:222px}
+.stage.live .ring{border-color:var(--rec);opacity:.5}
+.mic{position:relative;z-index:2;width:104px;height:104px;border-radius:50%;border:0;background:var(--rec);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 8px 24px rgba(201,86,30,.35)}
+.mic .sq{display:none;width:30px;height:30px;border-radius:7px;background:#fff}
+.stage.live .mic svg{display:none}.stage.live .mic .sq{display:block}
+.time{text-align:center;font:600 1.3rem "Bricolage Grotesque",sans-serif;min-height:1.6em}
+.msg{text-align:center;color:var(--muted);font-size:.95rem;min-height:1.5em;margin-bottom:12px}
+.err{color:var(--rec);font-weight:500}
+.review{display:none;margin-top:14px}
+.review.on{display:block}
+audio{width:100%;margin:6px 0 14px}
+.tally{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.tally strong{font:800 1.4rem "Bricolage Grotesque",sans-serif}
+.big{font:800 4.2rem/1 "Bricolage Grotesque",sans-serif;color:var(--brand)}
+.code{display:inline-block;background:var(--chip);padding:6px 12px;border-radius:9px;font:600 .95rem ui-monospace,Consolas,monospace;letter-spacing:.05em}
+.note{margin-top:30px;padding:12px 14px;border-radius:12px;background:var(--chip);font-size:.85rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:420px){.two{grid-template-columns:1fr}.row .btn{flex:1}}
+</style>
 </head>
 <body>
+<div class="wrap">
+<header>
+  <div class="logo"><i></i>Sauti AI</div>
+  <button class="theme" id="theme" type="button">Dark mode</button>
+</header>
+<div class="bar" aria-hidden="true"><b id="prog"></b></div>
 
-    <nav class="navbar">
-        <div class="logo" id="nav-logo">sauti<span>.ai</span></div>
-        <ul class="nav-links">
-            <li><a href="#" id="link-landing">Data Drive</a></li>
-            <li><a href="#" id="link-proto-btn" class="btn btn-secondary">Test Prototype</a></li>
-        </ul>
-    </nav>
+<!-- Welcome -->
+<section class="screen on" id="s0">
+  <img class="hero" alt="Sauti AI logo: a lion with African patterns, circuit lines and a sound wave" src="data:image/jpeg;base64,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">
+  <h1>Teach AI how Africa really sounds.</h1>
+  <p class="lead" style="margin-top:18px">Record yourself talking in your own language and accent, noise and all. AI needs to learn how we really sound.</p>
+  <ul class="points">
+    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>You don’t need a quiet room or perfect English.</span></li>
+    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Pidgin, Igbo, Yoruba, Hausa, English, or a mix.</span></li>
+    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>No name needed. You get a random code instead.</span></li>
+  </ul>
+  <button class="btn full" data-go="1">Start contributing</button>
+  <p class="small" style="margin-top:14px;text-align:center">Takes about 5 minutes.</p>
+</section>
 
-    <!-- VIEW 1: DATA DRIVE LANDING -->
-    <div id="view-landing" class="app-view active-view">
-        <header class="hero">
-            <div class="hero-container">
-                <div class="hero-content">
-                    <span class="badge">Nationwide Voice Data Drive</span>
-                    <h1>Help Build the Future of <span class="highlight">African Voice AI</span></h1>
-                    <p>Every accent tells a story. Contribute your unique voice today to train an AI that truly understands, speaks, and represents our diverse linguistic heritage.</p>
-                    <div class="hero-actions">
-                        <a href="#record-section" class="btn btn-primary"><i class="fa-solid fa-microphone"></i> Contribute Your Voice</a>
-                        <button id="hero-to-proto" class="btn btn-outline">Test Prototype</button>
-                    </div>
-                </div>
-                <div class="hero-visual">
-                    <div class="abstract-globe">
-                        <div class="pulse-ring"></div>
-                        <div class="pulse-ring delay-1"></div>
-                        <div class="pulse-ring delay-2"></div>
-                        <i class="fa-solid fa-earth-africa globe-icon"></i>
-                    </div>
-                </div>
-            </div>
-        </header>
+<!-- Consent -->
+<section class="screen" id="s1">
+  <h2>Before you record</h2>
+  <p class="lead" style="margin-top:12px">Here’s what happens to your voice.</p>
+  <div class="card" style="margin-top:18px">
+    <ul class="points" style="margin:0">
+      <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Your voice is used to train AI for African languages and accents.</span></li>
+      <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>We save a random code, not your name.</span></li>
+      <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Keep your code. Send it to us anytime to delete your clips.</span></li>
+      <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Don’t say your name or phone number in a recording.</span></li>
+    </ul>
+  </div>
+  <label class="check"><input type="checkbox" id="agree"><span>I’m 18 or older and I agree.</span></label>
+  <p class="small">Consent text version 0.1 (draft, to be reviewed by a lawyer before launch).</p>
+  <div class="row"><button class="btn ghost" data-go="0">Back</button><button class="btn" id="toProfile" data-go="2" disabled>I agree, continue</button></div>
+</section>
 
-        <section id="how-it-works" class="steps-section">
-            <h2>Make An Impact In <span class="highlight">3 Simple Steps</span></h2>
-            <div class="steps-grid">
-                <div class="step-card">
-                    <div class="step-icon"><i class="fa-solid fa-user-plus"></i></div>
-                    <h3>1. Select Demographic</h3>
-                    <p>Choose your region and language accent so our models map the data accurately.</p>
-                </div>
-                <div class="step-card">
-                    <div class="step-icon"><i class="fa-solid fa-microphone-lines"></i></div>
-                    <h3>2. Record Prompt</h3>
-                    <p>Read a short, natural prompt displayed on your screen using your everyday voice.</p>
-                </div>
-                <div class="step-card">
-                    <div class="step-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
-                    <h3>3. Secure Submit</h3>
-                    <p>Your data is safely uploaded. Feel free to switch tabs to test our prototype model responses.</p>
-                </div>
-            </div>
-        </section>
+<!-- Profile -->
+<section class="screen" id="s2">
+  <h2>About your voice</h2>
+  <p class="lead" style="margin:12px 0 24px">Only languages are required. Skip the rest if you like.</p>
+  <fieldset>
+    <legend>Which languages do you speak?</legend>
+    <p class="hint">Pick all that you mix when talking.</p>
+    <div class="chips" id="langs"></div>
+  </fieldset>
+  <fieldset>
+    <legend>Which state did you grow up in?</legend>
+    <select id="region" aria-label="State">
+      <option value="">Choose a state</option>
+      <option>Abia</option><option>Adamawa</option><option>Akwa Ibom</option><option>Anambra</option><option>Bauchi</option><option>Bayelsa</option><option>Benue</option><option>Borno</option><option>Cross River</option><option>Delta</option><option>Ebonyi</option><option>Edo</option><option>Ekiti</option><option>Enugu</option><option>FCT Abuja</option><option>Gombe</option><option>Imo</option><option>Jigawa</option><option>Kaduna</option><option>Kano</option><option>Katsina</option><option>Kebbi</option><option>Kogi</option><option>Kwara</option><option>Lagos</option><option>Nasarawa</option><option>Niger</option><option>Ogun</option><option>Ondo</option><option>Osun</option><option>Oyo</option><option>Plateau</option><option>Rivers</option><option>Sokoto</option><option>Taraba</option><option>Yobe</option><option>Zamfara</option>
+      
+      <option>Outside Nigeria</option><option>Prefer not to say</option>
+    </select>
+  </fieldset>
+  <div class="two">
+    <fieldset><legend>Age range</legend>
+      <select id="age" aria-label="Age range"><option value="">Optional</option><option>18 to 24</option><option>25 to 34</option><option>35 to 49</option><option>50 and above</option></select>
+    </fieldset>
+    <fieldset><legend>Gender</legend>
+      <select id="gender" aria-label="Gender"><option value="">Optional</option><option>Female</option><option>Male</option><option>Other</option></select>
+    </fieldset>
+  </div>
+  <div class="row"><button class="btn ghost" data-go="1">Back</button><button class="btn" id="toRec" data-go="3" disabled>Continue to recording</button></div>
+</section>
 
-        <section id="record-section" class="record-container-section">
-            <div class="record-box">
-                <h2>Start Your Recording</h2>
-                <p class="instruction">Select your dialect/accent below and read the prompt naturally.</p>
-                
-                <div class="selector-group">
-                    <select id="accent-select">
-                        <option value="" disabled selected>Select Accent / Dialect</option>
-                        <option value="Pidgin">Pidgin</option>
-                        <option value="Yoruba-Infused English">Yoruba-Infused English</option>
-                        <option value="Igbo-Infused English">Igbo-Infused English</option>
-                        <option value="Hausa-Infused English">Hausa-Infused English</option>
-                        <option value="General Accent">General/Other</option>
-                    </select>
-                </div>
-
-                <div class="prompt-display">
-                    <p id="prompt-text">"Sauti-AI is connecting Africa, one voice note at a time. Let's build this together."</p>
-                </div>
-
-                <div class="record-interface">
-                    <button id="main-record-btn" class="record-circle">
-                        <i class="fa-solid fa-microphone" id="mic-icon"></i>
-                    </button>
-                    <div class="wave-container" id="wave-visualizer">
-                        <span class="stroke"></span>
-                        <span class="stroke"></span>
-                        <span class="stroke"></span>
-                        <span class="stroke"></span>
-                        <span class="stroke"></span>
-                    </div>
-                    <p id="status-text">Click to start recording</p>
-                </div>
-            </div>
-        </section>
+<!-- Record -->
+<section class="screen" id="s3">
+  <h2>Talk naturally</h2>
+  <p class="lead" style="margin:10px 0 18px">Answer in any language. Aim for 15 seconds or more.</p>
+  <div class="card prompt">
+    <p id="prompt"></p>
+    <button class="link" id="newPrompt" type="button">Give me another question</button>
+  </div>
+  <fieldset>
+    <legend>Where are you right now?</legend>
+    <div class="chips" id="envs"></div>
+  </fieldset>
+  <div class="stage" id="stage" aria-hidden="false">
+    <span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="ring"></span>
+    <button class="mic" id="mic" type="button" aria-label="Start recording">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+      <span class="sq"></span>
+    </button>
+  </div>
+  <div class="time" id="time" aria-live="off">0:00</div>
+  <div class="msg" id="msg" aria-live="polite">Tap the orange button and start talking.</div>
+  <div class="review" id="review">
+    <div class="card">
+      <strong>Listen back</strong>
+      <audio id="player" controls></audio>
+      <div class="row" style="margin-top:0"><button class="btn" id="keep" type="button">Keep this clip</button><button class="btn ghost" id="redo" type="button">Record again</button></div>
     </div>
+  </div>
+  <div class="tally"><span>Clips kept this session: <strong id="count">0</strong></span><button class="btn ghost" id="finish" type="button" disabled>I’m done</button></div>
+</section>
 
-    <!-- VIEW 2: OVERHAULED WHATSAPP PROTOTYPE PLAYGROUND -->
-    <div id="view-prototype" class="app-view">
-        <div class="proto-wrapper">
-            <div class="whatsapp-container">
-                
-                <!-- Chat Window Header Bar -->
-                <div class="chat-window-header">
-                    <div class="chat-profile-meta">
-                        <div class="avatar-glow"><i class="fa-solid fa-robot"></i></div>
-                        <div class="profile-status">
-                            <h3>Sauti-AI Prototype Engine</h3>
-                            <p><span></span> Live Interactive Pipeline Node</p>
-                        </div>
-                    </div>
-                    <div>
-                        <i class="fa-solid fa-phone" style="color: var(--text-muted); margin-right: 1.2rem; cursor: pointer;"></i>
-                        <i class="fa-solid fa-video" style="color: var(--text-muted); cursor: pointer;"></i>
-                    </div>
-                </div>
+<!-- Done -->
+<section class="screen" id="s4">
+  <div class="big" id="bigCount">0</div>
+  <h2 style="margin:8px 0 14px">Thank you. Your voice now counts.</h2>
+  <p class="lead">Save this code. Send it to us if you ever want your clips deleted.</p>
+  <p><span class="code" id="myCode"></span></p>
+  <div class="row"><button class="btn" id="more" type="button">Record more</button><button class="btn ghost" id="restart" type="button">Start over as a new person</button></div>
+</section>
 
-                <!-- Scrollable Conversational Feed Stack -->
-                <div class="whatsapp-feed" id="chat-box">
-                    <div class="wa-bubble ai-received">
-                        <div>👋 Aribo! I'm your native voice matching assistant. Select an output preset below, press down the microphone, and let's exchange voice notes!</div>
-                        <span class="bubble-meta">Sauti Node</span>
-                    </div>
-                </div>
+<div class="note">Design prototype. Recordings stay in your browser for this preview and are not uploaded or saved anywhere yet.</div>
+</div>
 
-                <!-- Unified Bottom Controls -->
-                <div class="whatsapp-footer-controls">
-                    
-                    <div class="wave-container" id="proto-wave-visualizer" style="margin-bottom: 0.2rem;">
-                        <span class="stroke"></span>
-                        <span class="stroke"></span>
-                        <span class="stroke"></span>
-                        <span class="stroke"></span>
-                        <span class="stroke"></span>
-                    </div>
-                    
-                    <p id="proto-status-text">Tap circle to record voice message</p>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var LANGS=["English","Pidgin","Igbo","Yoruba","Hausa","Another language"];
+  var ENVS=["Street","Market","Home","Campus","Bus or car","Generator nearby","Church or event","Quiet room"];
+  var PROMPTS=["How did you get here today? Tell the story of your trip.","Describe your favourite food and how it is made.","Tell us about the busiest place you know and what happens there.","What is something people misunderstand about where you come from?","Explain how to get from your house to the nearest market.","Talk about a time something funny happened to you.","What do you do on a normal weekend?","Describe a problem in your area and how you would fix it."];
+  var state={langs:{},env:"",id:"",clips:0,pIdx:0,rec:null,chunks:[],stream:null,ctx:null,an:null,raf:0,t0:0,tick:0,url:null};
+  var screens=[].slice.call(document.querySelectorAll(".screen"));
 
-                    <div class="controls-row">
-                        <!-- Left Aligned Target Tuning Option Dropdown -->
-                        <div class="proto-select-wrapper">
-                            <select class="prototype-select" id="proto-accent-select">
-                                <option value="General">Output: Match Accent</option>
-                                <option value="Pidgin">Output: Force Pidgin Voice</option>
-                            </select>
-                        </div>
+  function show(n){
+    screens.forEach(function(s,i){s.classList.toggle("on",i===n)});
+    $("prog").style.width=(n/4*100)+"%";
+    window.scrollTo(0,0);
+    if(n===3&&!$("prompt").textContent)nextPrompt();
+    if(n!==3)stopStream();
+  }
+  document.addEventListener("click",function(e){
+    var t=e.target.closest("[data-go]");
+    if(t&&!t.disabled)show(+t.getAttribute("data-go"));
+  });
 
-                        <!-- Absolute Centered Main Recording Loop Ring Button -->
-                        <button id="proto-record-btn" class="proto-record-circle">
-                            <i class="fa-solid fa-microphone" id="proto-mic-icon"></i>
-                        </button>
+  function chips(el,list,name,multi,onchg){
+    list.forEach(function(v,i){
+      var id=name+i;
+      var inp=document.createElement("input");inp.type=multi?"checkbox":"radio";inp.name=name;inp.id=id;inp.value=v;
+      var lab=document.createElement("label");lab.htmlFor=id;lab.textContent=v;
+      inp.addEventListener("change",function(){onchg(v,inp.checked)});
+      el.appendChild(inp);el.appendChild(lab);
+    });
+  }
+  chips($("langs"),LANGS,"lang",true,function(v,on){if(on)state.langs[v]=1;else delete state.langs[v];$("toRec").disabled=!Object.keys(state.langs).length});
+  chips($("envs"),ENVS,"env",false,function(v){state.env=v;if(state.rec===null&&state.chunks.length===0)$("msg").textContent="Tap the orange button and start talking."});
+  $("agree").addEventListener("change",function(){$("toProfile").disabled=!this.checked});
 
-                        <!-- Symmetrical Empty Node to Balance Flex Layout Alignment -->
-                        <div class="proto-select-wrapper" style="visibility: hidden; pointer-events: none;"></div>
-                    </div>
+  function newId(){
+    var a=new Uint8Array(4);crypto.getRandomValues(a);
+    var s="ABCDEFGHJKMNPQRSTUVWXYZ23456789",o="SAU-";
+    for(var i=0;i<a.length;i++)o+=s[a[i]%s.length]+s[(a[i]>>3)%s.length];
+    return o.slice(0,8)+"-"+o.slice(8);
+  }
+  state.id=newId();
 
-                </div>
+  function nextPrompt(){
+    state.pIdx=(state.pIdx+1)%PROMPTS.length;
+    $("prompt").textContent=PROMPTS[state.pIdx];
+  }
+  $("newPrompt").addEventListener("click",nextPrompt);
 
-            </div>
-        </div>
-    </div>
+  function fmt(s){return Math.floor(s/60)+":"+("0"+Math.floor(s%60)).slice(-2)}
+  function setMsg(t,err){$("msg").textContent=t;$("msg").className="msg"+(err?" err":"")}
 
-    <footer>
-        <p>&copy; 2026 Sauti-AI. Built for scaling African speech datasets.</p>
-    </footer>
+  function stopStream(){
+    if(state.rec&&state.rec.state!=="inactive"){try{state.rec.stop()}catch(e){}}
+    if(state.stream){state.stream.getTracks().forEach(function(t){t.stop()});state.stream=null}
+    if(state.ctx){try{state.ctx.close()}catch(e){}state.ctx=null}
+    cancelAnimationFrame(state.raf);clearInterval(state.tick);
+    $("stage").classList.remove("live");
+    resetRings();
+  }
+  function resetRings(){[].forEach.call(document.querySelectorAll(".ring"),function(r){r.style.transform=""})}
 
-    <script>
-        const BACKEND_URL = "https://sauti-ai-backend.onrender.com";
-        
-// 1. Define these outside/above everything else so they are globally accessible!
-    const SUPABASE_URL = "https://mpgdfrqgpzautjcnpkmn.supabase.co"; 
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1wZ2RmcnFncHphdXRqY25wa21uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0NTQ1OTksImV4cCI6MjA5NTAzMDU5OX0.uklNz9K-qDZPozsUKMy9c7LBXveGPQVNUP3jO2yAzyw"; // Ensure your real key is here
-    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        
-        document.addEventListener('DOMContentLoaded', () => {
-            const viewLanding = document.getElementById('view-landing');
-            const viewPrototype = document.getElementById('view-prototype');
-            const linkLanding = document.getElementById('link-landing');
-            const linkProtoBtn = document.getElementById('link-proto-btn');
-            const navLogo = document.getElementById('nav-logo');
-            const heroToProto = document.getElementById('hero-to-proto');
+  function animate(){
+    var buf=new Uint8Array(state.an.fftSize);
+    (function loop(){
+      state.an.getByteTimeDomainData(buf);
+      var sum=0;for(var i=0;i<buf.length;i++){var v=(buf[i]-128)/128;sum+=v*v}
+      var lvl=Math.min(1,Math.sqrt(sum/buf.length)*5);
+      [].forEach.call(document.querySelectorAll(".ring"),function(r,i){
+        r.style.transform="scale("+(1+lvl*(0.12+i*0.1))+")";
+      });
+      state.raf=requestAnimationFrame(loop);
+    })();
+  }
 
-            // Explicit view router helper
-            function switchView(targetView) {
-                // Hide all views safely
-                viewLanding.classList.remove('active-view');
-                viewPrototype.classList.remove('active-view');
-                
-                if(targetView === 'landing') {
-                    viewLanding.classList.add('active-view');
-                    window.scrollTo(0,0);
-                } else if(targetView === 'prototype') {
-                    viewPrototype.classList.add('active-view');
-                    window.scrollTo(0,0);
-                }
-            }
+  function start(){
+    if(!navigator.mediaDevices||!window.MediaRecorder){setMsg("This browser can’t record audio. Try Chrome or Safari on your phone.",true);return}
+    if(!state.env){setMsg("Pick where you are first, so we can label the background noise.",true);return}
+    $("review").classList.remove("on");
+    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(stream){
+      state.stream=stream;state.chunks=[];
+      var AC=window.AudioContext||window.webkitAudioContext;
+      state.ctx=new AC();state.an=state.ctx.createAnalyser();state.an.fftSize=512;
+      state.ctx.createMediaStreamSource(stream).connect(state.an);
+      state.rec=new MediaRecorder(stream);
+      state.rec.ondataavailable=function(e){if(e.data.size)state.chunks.push(e.data)};
+      state.rec.onstop=function(){
+        var secs=(Date.now()-state.t0)/1000;
+        var blob=new Blob(state.chunks,{type:state.rec&&state.rec.mimeType||"audio/webm"});
+        if(state.url)URL.revokeObjectURL(state.url);
+        state.url=URL.createObjectURL(blob);
+        $("player").src=state.url;
+        $("review").classList.add("on");
+        setMsg(secs<5?"That was short. Try talking a bit longer for a better clip.":"Good. Listen back, then keep it or record again.",secs<5);
+      };
+      state.rec.start();state.t0=Date.now();
+      $("stage").classList.add("live");$("mic").setAttribute("aria-label","Stop recording");
+      setMsg("Recording. Keep the background noise, just talk.");
+      state.tick=setInterval(function(){$("time").textContent=fmt((Date.now()-state.t0)/1000)},250);
+      animate();
+    }).catch(function(){
+      setMsg("We couldn’t reach your microphone. Allow microphone access in your browser settings, then tap again.",true);
+    });
+  }
+  function stop(){
+    var r=state.rec;
+    if(state.stream){state.stream.getTracks().forEach(function(t){t.stop()});state.stream=null}
+    if(r&&r.state!=="inactive")r.stop();
+    if(state.ctx){try{state.ctx.close()}catch(e){}state.ctx=null}
+    cancelAnimationFrame(state.raf);clearInterval(state.tick);
+    $("stage").classList.remove("live");resetRings();
+    $("mic").setAttribute("aria-label","Start recording");
+  }
+  $("mic").addEventListener("click",function(){
+    if($("stage").classList.contains("live"))stop();else start();
+  });
+  $("keep").addEventListener("click",function(){
+    state.clips++;$("count").textContent=state.clips;$("finish").disabled=false;
+    $("review").classList.remove("on");$("time").textContent="0:00";
+    state.chunks=[];nextPrompt();setMsg("Saved. Here is a new question when you’re ready.");
+  });
+  $("redo").addEventListener("click",function(){
+    $("review").classList.remove("on");$("time").textContent="0:00";state.chunks=[];setMsg("Tap the orange button and start talking.");
+  });
+  $("finish").addEventListener("click",function(){
+    $("bigCount").textContent=state.clips;$("myCode").textContent=state.id;show(4);
+  });
+  $("more").addEventListener("click",function(){show(3)});
+  $("restart").addEventListener("click",function(){
+    state.id=newId();state.clips=0;$("count").textContent=0;$("finish").disabled=true;
+    $("agree").checked=false;$("toProfile").disabled=true;show(0);
+  });
 
-            // Route Actions for Going to the Prototype Conversation View
-            linkProtoBtn.addEventListener('click', (e) => { 
-                e.preventDefault(); 
-                switchView('prototype'); 
-            });
-            
-            heroToProto.addEventListener('click', (e) => { 
-                e.preventDefault(); 
-                switchView('prototype'); 
-            });
-            
-            // Route Actions for Returning back to the Data Drive Collection Landing
-            linkLanding.addEventListener('click', (e) => { 
-                e.preventDefault(); 
-                switchView('landing'); 
-            });
-            
-            navLogo.addEventListener('click', (e) => { 
-                e.preventDefault(); 
-                switchView('landing'); 
-            });
-
-            // --- DESIGN 1 LOGIC: VOICE COLLECTION DRIVE LOOP ---
-            const recordBtn = document.getElementById('main-record-btn');
-            const micIcon = document.getElementById('mic-icon');
-            const statusText = document.getElementById('status-text');
-            const waveVisualizer = document.getElementById('wave-visualizer');
-            const accentSelect = document.getElementById('accent-select');
-            const promptText = document.getElementById('prompt-text');
-
-            let isRecordingDrive = false;
-            let mediaRecorderDrive = null;
-            let driveChunks = [];
-
-            recordBtn.addEventListener('click', async () => {
-                if (accentSelect.value === "") {
-                    statusText.style.color = "#ff3333";
-                    statusText.textContent = "Please select an accent before recording!";
-                    accentSelect.focus();
-                    return;
-                }
-                statusText.style.color = "var(--text-muted)";
-
-                if (!isRecordingDrive) {
-                    try {
-                        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                        driveChunks = [];
-                        mediaRecorderDrive = new MediaRecorder(stream);
-
-                        mediaRecorderDrive.ondataavailable = (e) => {
-                            if (e.data.size > 0) driveChunks.push(e.data);
-                        };
-
-                        mediaRecorderDrive.onstop = async () => {
-    const audioBlob = new Blob(driveChunks, { type: 'audio/wav' });
-    
-    // Exact text matching your design update request
-    statusText.style.color = "var(--text-muted)";
-    statusText.textContent = "Uploading asset to Sauti dataset storage...";
-    
-    // Generate a unique file path template using timestamp and chosen dialect
-    const cleanAccent = accentSelect.value.replace(/\s+/g, '_').toLowerCase();
-    const uniqueFileName = `${cleanAccent}_${Date.now()}.wav`;
-
-    try {
-        // 2. Direct upload sequence bypasses the backend wrapper completely
-        const { data, error } = await supabaseClient.storage
-            .from('Recordings') // Replace with your exact storage bucket name
-            .upload(uniqueFileName, audioBlob, {
-                cacheControl: '3600',
-                upsert: false,
-                contentType: 'audio/wav'
-            });
-
-        if (error) throw error;
-        
-        // 3. Execution update complete confirmation
-        statusText.style.color = "var(--primary-neon)";
-        statusText.textContent = "audio successfully uploaded";
-        
-    } catch (err) {
-        console.error("Supabase Storage Error:", err.message || err);
-        statusText.style.color = "#ff3333";
-        statusText.textContent = "Upload failed. Check your network or RLS policies.";
-    }
-                        };
-
-                        mediaRecorderDrive.start();
-                        isRecordingDrive = true;
-                        recordBtn.classList.add('recording');
-                        micIcon.className = "fa-solid fa-square";
-                        statusText.textContent = "Recording... Click again to stop.";
-                        waveVisualizer.classList.add('active');
-
-                    } catch (err) {
-                        console.error("Mic error:", err);
-                        statusText.style.color = "#ff3333";
-                        statusText.textContent = "Mic hardware unavailable or blocked.";
-                    }
-                } else {
-                    if (mediaRecorderDrive && mediaRecorderDrive.state !== "inactive") {
-                        mediaRecorderDrive.stop();
-                        mediaRecorderDrive.stream.getTracks().forEach(track => track.stop());
-                    }
-                    isRecordingDrive = false;
-                    recordBtn.classList.remove('recording');
-                    micIcon.className = "fa-solid fa-microphone";
-                    waveVisualizer.classList.remove('active');
-                }
-            });
-
-            // --- DESIGN 2 OVERHAULED WHATSAPP INTERACT SYSTEM ---
-            const protoRecordBtn = document.getElementById('proto-record-btn');
-            const protoMicIcon = document.getElementById('proto-mic-icon');
-            const protoStatusText = document.getElementById('proto-status-text');
-            const protoWaveVisualizer = document.getElementById('proto-wave-visualizer');
-            const protoAccentSelect = document.getElementById('proto-accent-select');
-            const chatBox = document.getElementById('chat-box');
-
-            let isRecordingProto = false;
-            let mediaRecorderProto = null;
-            let protoChunks = [];
-
-            protoRecordBtn.addEventListener('click', async () => {
-                if(!isRecordingProto) {
-                    try {
-                        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                        protoChunks = [];
-                        mediaRecorderProto = new MediaRecorder(stream);
-
-                        mediaRecorderProto.ondataavailable = (e) => {
-                            if (e.data.size > 0) protoChunks.push(e.data);
-                        };
-
-                        mediaRecorderProto.onstop = async () => {
-                            const audioBlob = new Blob(protoChunks, { type: 'audio/wav' });
-                            protoStatusText.textContent = "AI is listening & generating audio...";
-
-                            const selectedAccent = protoAccentSelect.value || 'General';
-
-                            const userMessage = document.createElement('div');
-                            userMessage.className = "wa-bubble user-sent";
-                            userMessage.innerHTML = `
-                                <div class="audio-wave-placeholder">
-                                    <i class="fa-solid fa-play"></i>
-                                    <i class="fa-solid fa-waveform" style="letter-spacing: 2px; color: var(--primary-neon);"></i>
-                                    <span>Voice Note (${selectedAccent})</span>
-                                </div>
-                                <span class="bubble-meta">You &middot; Sent</span>
-                            `;
-                            chatBox.appendChild(userMessage);
-                            chatBox.scrollTop = chatBox.scrollHeight;
-
-                            const formData = new FormData();
-                            formData.append("target_accent", selectedAccent);
-                            formData.append("user_audio", audioBlob, "playground_mic.wav");
-
-                            try {
-                                const response = await fetch(`${BACKEND_URL}/api/interact`, {
-                                    method: "POST",
-                                    body: formData
-                                });
-
-                                if (!response.ok) throw new Error("Pipeline drop");
-                                const data = await response.json();
-
-                                const aiMessage = document.createElement('div');
-                                aiMessage.className = "wa-bubble ai-received";
-                                aiMessage.innerHTML = `
-                                    <div class="audio-wave-placeholder" style="background: rgba(255,255,255,0.05)">
-                                        <i class="fa-solid fa-volume-high" style="color: var(--primary-neon);"></i>
-                                        <strong>Audio Response Block</strong>
-                                    </div>
-                                    <div>"${data.ai_text_log}"</div>
-                                    <span class="bubble-meta">Sauti AI &middot; Delivered</span>
-                                `;
-                                chatBox.appendChild(aiMessage);
-                                chatBox.scrollTop = chatBox.scrollHeight;
-
-                                if(data.ai_audio_reply_url) {
-                                    const audioReply = new Audio();
-                                    audioReply.src = data.ai_audio_reply_url;
-                                    audioReply.crossOrigin = "anonymous";
-                                    await audioReply.play();
-                                }
-
-                            } catch (err) {
-                                console.error("Pipeline routing dropped:", err);
-                                const errorMessage = document.createElement('div');
-                                errorMessage.className = "wa-bubble ai-received";
-                                errorMessage.style.borderLeftColor = "#ff3333";
-                                errorMessage.innerHTML = `
-                                    <div>❌ <strong>System Error:</strong> Connection to backend API dropped. Make sure your Python FastAPI environment is running.</div>
-                                    <span class="bubble-meta">System</span>
-                                `;
-                                chatBox.appendChild(errorMessage);
-                                chatBox.scrollTop = chatBox.scrollHeight;
-                            }
-
-                            protoStatusText.textContent = "Tap circle to record voice message";
-                        };
-
-                        mediaRecorderProto.start();
-                        isRecordingProto = true;
-                        protoRecordBtn.classList.add('recording');
-                        protoMicIcon.className = "fa-solid fa-square";
-                        protoStatusText.textContent = "Listening... Tap square to finalize & send.";
-                        protoWaveVisualizer.classList.add('active');
-
-                    } catch (err) {
-                        console.error("Mic error:", err);
-                        protoStatusText.textContent = "Mic hardware unavailable or blocked.";
-                    }
-                } else {
-                    if (mediaRecorderProto && mediaRecorderProto.state !== "inactive") {
-                        mediaRecorderProto.stop();
-                        mediaRecorderProto.stream.getTracks().forEach(track => track.stop());
-                    }
-                    isRecordingProto = false;
-                    protoRecordBtn.classList.remove('recording');
-                    protoMicIcon.className = "fa-solid fa-microphone";
-                    protoWaveVisualizer.classList.remove('active');
-                }
-            });
-        });
-    </script>
+  var root=document.documentElement;
+  $("theme").addEventListener("click",function(){
+    var dark=root.getAttribute("data-theme")==="dark"||(root.getAttribute("data-theme")!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches);
+    root.setAttribute("data-theme",dark?"light":"dark");
+    this.textContent=dark?"Dark mode":"Light mode";
+  });
+  if(matchMedia("(prefers-color-scheme:dark)").matches)$("theme").textContent="Light mode";
+})();
+</script>
 </body>
 </html>
