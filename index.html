@@ -150,7 +150,8 @@ audio{width:100%;margin:6px 0 14px}
       <select id="gender" aria-label="Gender"><option value="">Optional</option><option>Female</option><option>Male</option><option>Other</option></select>
     </fieldset>
   </div>
-  <div class="row"><button class="btn ghost" data-go="1">Back</button><button class="btn" id="toRec" data-go="3" disabled>Continue to recording</button></div>
+  <div class="row"><button class="btn ghost" data-go="1">Back</button><button class="btn" id="toRec" disabled>Continue to recording</button></div>
+  <p class="msg err" id="regErr" aria-live="polite"></p>
 </section>
 
 <!-- Record -->
@@ -193,16 +194,19 @@ audio{width:100%;margin:6px 0 14px}
   <div class="row"><button class="btn" id="more" type="button">Record more</button><button class="btn ghost" id="restart" type="button">Start over as a new person</button></div>
 </section>
 
-<div class="note">Design prototype. Recordings stay in your browser for this preview and are not uploaded or saved anywhere yet.</div>
+<div class="note">Your recordings are uploaded to the Sauti AI team’s private storage. They are never made public.</div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
   var $=function(id){return document.getElementById(id)};
+  var SB_URL="https://xjrtbblglwyycpmnmlpu.supabase.co",SB_KEY="sb_publishable_2PWf8ZG8UE6j4MZqXU6Wpw_OU76OBAK",CONSENT_VERSION="0.1";
+  var sb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}}):null;
   var LANGS=["English","Pidgin","Igbo","Yoruba","Hausa","Another language"];
   var ENVS=["Street","Market","Home","Campus","Bus or car","Generator nearby","Church or event","Quiet room"];
   var PROMPTS=["How did you get here today? Tell the story of your trip.","Describe your favourite food and how it is made.","Tell us about the busiest place you know and what happens there.","What is something people misunderstand about where you come from?","Explain how to get from your house to the nearest market.","Talk about a time something funny happened to you.","What do you do on a normal weekend?","Describe a problem in your area and how you would fix it."];
-  var state={langs:{},env:"",id:"",clips:0,pIdx:0,rec:null,chunks:[],stream:null,ctx:null,an:null,raf:0,t0:0,tick:0,url:null};
+  var state={langs:{},env:"",id:"",code:"",prompts:[],cur:null,blob:null,secs:0,path:"",uploaded:false,clips:0,pIdx:0,rec:null,chunks:[],stream:null,ctx:null,an:null,raf:0,t0:0,tick:0,url:null};
   var screens=[].slice.call(document.querySelectorAll(".screen"));
 
   function show(n){
@@ -230,6 +234,19 @@ audio{width:100%;margin:6px 0 14px}
   chips($("envs"),ENVS,"env",false,function(v){state.env=v;if(state.rec===null&&state.chunks.length===0)$("msg").textContent="Tap the orange button and start talking."});
   $("agree").addEventListener("change",function(){$("toProfile").disabled=!this.checked});
 
+  $("toRec").addEventListener("click",function(){
+    var b=this,err=$("regErr");err.textContent="";
+    if(state.code){show(3);return}
+    if(!sb){err.textContent="Couldn’t load the page properly. Check your internet and refresh.";return}
+    b.disabled=true;b.textContent="Setting up…";
+    sb.rpc("register_contributor",{p_languages:Object.keys(state.langs),p_state:$("region").value,p_age_range:$("age").value,p_gender:$("gender").value,p_consent_version:CONSENT_VERSION}).then(function(r){
+      if(r.error||!r.data||!r.data.length)throw (r.error||new Error("empty"));
+      state.code=r.data[0].contributor_code;show(3);
+    }).catch(function(){
+      err.textContent="Couldn’t set you up. Check your internet and tap again.";
+    }).then(function(){b.textContent="Continue to recording";b.disabled=false});
+  });
+
   function newId(){
     var a=new Uint8Array(4);crypto.getRandomValues(a);
     var s="ABCDEFGHJKMNPQRSTUVWXYZ23456789",o="SAU-";
@@ -239,9 +256,12 @@ audio{width:100%;margin:6px 0 14px}
   state.id=newId();
 
   function nextPrompt(){
-    state.pIdx=(state.pIdx+1)%PROMPTS.length;
-    $("prompt").textContent=PROMPTS[state.pIdx];
+    var list=state.prompts.length?state.prompts:PROMPTS.map(function(t){return{id:null,text:t}});
+    state.pIdx=(state.pIdx+1)%list.length;
+    state.cur=list[state.pIdx];
+    $("prompt").textContent=state.cur.text;
   }
+  if(sb){sb.from("prompts").select("id,text").eq("is_active",true).then(function(r){if(!r.error&&r.data&&r.data.length)state.prompts=r.data})}
   $("newPrompt").addEventListener("click",nextPrompt);
 
   function fmt(s){return Math.floor(s/60)+":"+("0"+Math.floor(s%60)).slice(-2)}
@@ -286,11 +306,11 @@ audio{width:100%;margin:6px 0 14px}
         var blob=new Blob(state.chunks,{type:state.rec&&state.rec.mimeType||"audio/webm"});
         if(state.url)URL.revokeObjectURL(state.url);
         state.url=URL.createObjectURL(blob);
-        $("player").src=state.url;
+        $("player").src=state.url;state.blob=blob;state.secs=secs;
         $("review").classList.add("on");
         setMsg(secs<5?"That was short. Try talking a bit longer for a better clip.":"Good. Listen back, then keep it or record again.",secs<5);
       };
-      state.rec.start();state.t0=Date.now();
+      state.path="";state.uploaded=false;state.rec.start();state.t0=Date.now();
       $("stage").classList.add("live");$("mic").setAttribute("aria-label","Stop recording");
       setMsg("Recording. Keep the background noise, just talk.");
       state.tick=setInterval(function(){$("time").textContent=fmt((Date.now()-state.t0)/1000)},250);
@@ -312,19 +332,34 @@ audio{width:100%;margin:6px 0 14px}
     if($("stage").classList.contains("live"))stop();else start();
   });
   $("keep").addEventListener("click",function(){
-    state.clips++;$("count").textContent=state.clips;$("finish").disabled=false;
-    $("review").classList.remove("on");$("time").textContent="0:00";
-    state.chunks=[];nextPrompt();setMsg("Saved. Here is a new question when you’re ready.");
+    if(!state.blob||!state.code||!sb)return;
+    var keep=$("keep"),redo=$("redo");
+    keep.disabled=true;redo.disabled=true;keep.textContent="Saving…";setMsg("Saving your clip. Please wait.");
+    var type=(state.blob.type||"audio/webm").split(";")[0];
+    var ext=type.indexOf("mp4")>-1?"m4a":type.indexOf("ogg")>-1?"ogg":type.indexOf("wav")>-1?"wav":"webm";
+    var path=state.path||(state.path=state.code+"/"+crypto.randomUUID()+"."+ext);
+    var up=state.uploaded?Promise.resolve({}):sb.storage.from("recordings").upload(path,state.blob,{contentType:type,upsert:false}).then(function(r){if(r.error)throw r.error;state.uploaded=true;return r});
+    up.then(function(){
+      return sb.rpc("add_recording",{p_code:state.code,p_prompt_id:state.cur&&state.cur.id||null,p_storage_path:path,p_mime_type:type,p_duration_sec:Math.round(state.secs*10)/10,p_size_bytes:state.blob.size,p_environment:state.env,p_device:navigator.userAgent});
+    }).then(function(r){
+      if(r.error)throw r.error;
+      state.clips++;$("count").textContent=state.clips;$("finish").disabled=false;
+      $("review").classList.remove("on");$("time").textContent="0:00";
+      state.chunks=[];state.blob=null;state.path="";state.uploaded=false;
+      nextPrompt();setMsg("Saved. Here is a new question when you’re ready.");
+    }).catch(function(){
+      setMsg("Couldn’t save this clip. Check your internet and tap Keep this clip again.",true);
+    }).then(function(){keep.disabled=false;redo.disabled=false;keep.textContent="Keep this clip"});
   });
   $("redo").addEventListener("click",function(){
     $("review").classList.remove("on");$("time").textContent="0:00";state.chunks=[];setMsg("Tap the orange button and start talking.");
   });
   $("finish").addEventListener("click",function(){
-    $("bigCount").textContent=state.clips;$("myCode").textContent=state.id;show(4);
+    $("bigCount").textContent=state.clips;$("myCode").textContent=state.code;show(4);
   });
   $("more").addEventListener("click",function(){show(3)});
   $("restart").addEventListener("click",function(){
-    state.id=newId();state.clips=0;$("count").textContent=0;$("finish").disabled=true;
+    state.code="";state.blob=null;$("regErr").textContent="";state.clips=0;$("count").textContent=0;$("finish").disabled=true;
     $("agree").checked=false;$("toProfile").disabled=true;show(0);
   });
 
