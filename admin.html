@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sauti AI Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f8f5ee;--surface:#fffdf9;--ink:#12302b;--muted:#5d6e68;--line:#e2dac8;--brand:#0f4c43;--brand-ink:#fff;--rec:#c9561e;--ok:#1a9a6a;--chip:#eee6d4;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1a17;--surface:#12251f;--ink:#f3eee2;--muted:#9db3ab;--line:#24413a;--brand:#2fd9a4;--brand-ink:#06201a;--rec:#f08a3c;--ok:#3fd495;--chip:#1a342d;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+h1,h2,h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:0;line-height:1.1}
+.wrap{max-width:900px;margin:0 auto;padding:18px 18px 60px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.logo{font:800 1.5rem "Bricolage Grotesque",sans-serif;color:var(--brand)}
+.logo small{font:500 .9rem "Instrument Sans",sans-serif;color:var(--muted);margin-left:8px}
+.btn{border:0;border-radius:11px;padding:10px 16px;font:600 .95rem "Instrument Sans",sans-serif;background:var(--brand);color:var(--brand-ink);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--brand);border:1.5px solid var(--line)}
+.btn.danger{background:transparent;color:var(--rec);border:1.5px solid var(--rec)}
+.btn.danger.sure{background:var(--rec);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
+textarea{min-height:76px;resize:vertical}
+label{display:block;font-weight:600;font-size:.9rem;margin:0 0 4px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.login{max-width:380px;margin:50px auto}
+.login .card>*+*{margin-top:12px}
+.err{color:var(--rec);font-weight:500;min-height:1.4em;margin:8px 0 0}
+.ok{color:var(--ok);font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:14px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat b{display:block;font:800 1.9rem "Bricolage Grotesque",sans-serif;color:var(--brand)}
+.stat span{color:var(--muted);font-size:.9rem}
+.cov{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cov table{width:100%;border-collapse:collapse;font-size:.92rem}
+.cov td,.cov th{padding:5px 4px;text-align:left;border-bottom:1px solid var(--line)}
+.cov td:last-child,.cov th:last-child{text-align:right}
+.filters{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin:18px 0 12px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-size:.88rem;color:var(--muted)}
+.tag{background:var(--chip);color:var(--ink);padding:3px 10px;border-radius:99px;font-size:.84rem}
+.tag.pending{background:#f2d98b;color:#4b3a00}.tag.approved{background:#bfe8d3;color:#0b4a2c}.tag.rejected,.tag.needs_fix{background:#f4c9b4;color:#6a2305}
+.prompt{font-style:italic;color:var(--muted);margin:0 0 8px;font-size:.92rem}
+audio{width:100%;margin:4px 0 10px}
+.edit{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.edit .full{grid-column:1/-1}
+.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.erase{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.erase div{flex:1;min-width:200px}
+.empty{text-align:center;color:var(--muted);padding:30px}
+@media (max-width:620px){.cov{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.filters .btn{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="logo">Sauti AI<small>Admin</small></div><button class="btn ghost" id="out" hidden>Sign out</button></header>
+
+<section id="login" class="login" hidden>
+  <div class="card">
+    <h2>Team sign in</h2>
+    <div><label for="em">Email</label><input id="em" type="email" autocomplete="username"></div>
+    <div><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password"></div>
+    <button class="btn" id="go" style="width:100%">Sign in</button>
+    <p class="err" id="lerr" aria-live="polite"></p>
+  </div>
+</section>
+
+<section id="app" hidden>
+  <div class="stats">
+    <div class="stat"><b id="sTotal">0</b><span>Total clips</span></div>
+    <div class="stat"><b id="sPend">0</b><span>Waiting for review</span></div>
+    <div class="stat"><b id="sAppr">0</b><span>Approved</span></div>
+    <div class="stat"><b id="sHours">0</b><span>Hours of audio</span></div>
+  </div>
+  <div class="cov">
+    <div class="card"><h3 style="margin-bottom:8px">By language</h3><table id="tLang"></table></div>
+    <div class="card"><h3 style="margin-bottom:8px">By state</h3><table id="tState"></table></div>
+  </div>
+
+  <div class="filters">
+    <div><label for="fStatus">Status</label><select id="fStatus"><option value="">All</option><option value="pending" selected>Pending</option><option value="approved">Approved</option><option value="needs_fix">Needs fix</option><option value="rejected">Rejected</option></select></div>
+    <div><label for="fLang">Language</label><select id="fLang"><option value="">All</option><option>English</option><option>Pidgin</option><option>Igbo</option><option>Yoruba</option><option>Hausa</option><option>Another language</option></select></div>
+    <button class="btn ghost" id="refresh">Refresh</button>
+  </div>
+  <div id="list"></div>
+  <p style="text-align:center"><button class="btn ghost" id="more" hidden>Load more</button></p>
+
+  <div class="card" style="margin-top:30px">
+    <h3 style="margin-bottom:6px">Erase a contributor</h3>
+    <p class="prompt">For deletion requests. Enter their code and all their clips and details are removed, audio files included.</p>
+    <div class="erase"><div><label for="eCode">Contributor code</label><input id="eCode" placeholder="SAU-XXXX-XXXX"></div><button class="btn danger" id="eBtn">Erase everything</button></div>
+    <p class="err" id="eMsg" aria-live="polite"></p>
+  </div>
+</section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var SB_URL="https://xjrtbblglwyycpmnmlpu.supabase.co",SB_KEY="sb_publishable_2PWf8ZG8UE6j4MZqXU6Wpw_OU76OBAK";
+  var sb=window.supabase.createClient(SB_URL,SB_KEY);
+  var PAGE=20,page=0,me=null,rows={};
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function fmt(s){if(s==null)return"?";s=Math.round(s);return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2)}
+  function setErr(el,t,good){el.textContent=t;el.className=good?"ok":"err"}
+
+  // ---- sign in ----
+  function showLogin(msg){$("app").hidden=true;$("out").hidden=true;$("login").hidden=false;if(msg)setErr($("lerr"),msg)}
+  async function enter(user){
+    var r=await sb.from("admins").select("user_id").eq("user_id",user.id);
+    if(r.error||!r.data||!r.data.length){await sb.auth.signOut();showLogin("This account isn’t set up as an admin yet.");return}
+    me=user;$("login").hidden=true;$("app").hidden=false;$("out").hidden=false;
+    loadStats();loadList(true);
+  }
+  $("go").addEventListener("click",async function(){
+    setErr($("lerr"),"");this.disabled=true;
+    var r=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});
+    this.disabled=false;
+    if(r.error){setErr($("lerr"),"Wrong email or password.");return}
+    enter(r.data.user);
+  });
+  $("pw").addEventListener("keydown",function(e){if(e.key==="Enter")$("go").click()});
+  $("out").addEventListener("click",async function(){await sb.auth.signOut();me=null;showLogin()});
+
+  // ---- stats ----
+  async function count(q){var r=await q;return r.count||0}
+  async function loadStats(){
+    var base=function(){return sb.from("recordings").select("*",{count:"exact",head:true})};
+    $("sTotal").textContent=await count(base());
+    $("sPend").textContent=await count(base().eq("review_status","pending"));
+    $("sAppr").textContent=await count(base().eq("review_status","approved"));
+    var l=await sb.from("coverage_by_language").select("*");
+    var hrs=0,h="<tr><th>Language</th><th>Clips</th></tr>";
+    (l.data||[]).forEach(function(x){hrs=Math.max(hrs,0);h+="<tr><td>"+esc(x.language)+"</td><td>"+x.clips+"</td></tr>"});
+    $("tLang").innerHTML=(l.data&&l.data.length)?h:"<tr><td>No clips yet</td></tr>";
+    var d=await sb.from("recordings").select("duration_sec");
+    var tot=(d.data||[]).reduce(function(a,x){return a+(Number(x.duration_sec)||0)},0);
+    $("sHours").textContent=(tot/3600).toFixed(2);
+    var s=await sb.from("coverage_by_state").select("*");
+    var hs="<tr><th>State</th><th>Clips</th></tr>";
+    (s.data||[]).forEach(function(x){hs+="<tr><td>"+esc(x.state)+"</td><td>"+x.clips+"</td></tr>"});
+    $("tState").innerHTML=(s.data&&s.data.length)?hs:"<tr><td>No clips yet</td></tr>";
+  }
+
+  // ---- clip list ----
+  async function loadList(reset){
+    if(reset){page=0;$("list").innerHTML="";rows={}}
+    var q=sb.from("recordings").select("*, contributors(code,state,age_range,gender), prompts(text)").order("created_at",{ascending:false}).range(page*PAGE,page*PAGE+PAGE-1);
+    if($("fStatus").value)q=q.eq("review_status",$("fStatus").value);
+    if($("fLang").value)q=q.contains("languages",[$("fLang").value]);
+    var r=await q;
+    if(r.error){$("list").innerHTML='<p class="err">Couldn’t load clips: '+esc(r.error.message)+'</p>';return}
+    var data=r.data||[];
+    if(reset&&!data.length){$("list").innerHTML='<div class="empty">No clips match this filter.</div>';$("more").hidden=true;return}
+    var urls={};
+    if(data.length){
+      var su=await sb.storage.from("recordings").createSignedUrls(data.map(function(x){return x.storage_path}),3600);
+      (su.data||[]).forEach(function(u){urls[u.path]=u.signedUrl})
+    }
+    var html="";
+    data.forEach(function(x){rows[x.id]=x;html+=card(x,urls[x.storage_path])});
+    $("list").insertAdjacentHTML("beforeend",html);
+    data.forEach(function(x){var t=document.querySelector('[data-id="'+x.id+'"] textarea');if(t)t.value=x.transcript||""});
+    $("more").hidden=data.length<PAGE;
+  }
+  function opt(v,l,cur){return'<option value="'+v+'"'+(cur===v?" selected":"")+">"+l+"</option>"}
+  function card(x,url){
+    var c=x.contributors||{};
+    return '<div class="card" data-id="'+x.id+'">'
+    +'<div class="meta"><span class="tag '+esc(x.review_status)+'">'+esc(x.review_status.replace("_"," "))+'</span>'
+    +'<span>'+new Date(x.created_at).toLocaleString()+'</span><span>'+fmt(x.duration_sec)+'</span>'
+    +'<span>'+esc((x.languages||[]).join(", "))+'</span><span>'+esc(x.environment||"place not given")+'</span>'
+    +'<span>'+esc(c.state||"state not given")+'</span><span>'+esc(c.code||"")+'</span></div>'
+    +(x.prompts&&x.prompts.text?'<p class="prompt">'+esc(x.prompts.text)+'</p>':'')
+    +(url?'<audio controls preload="none" src="'+esc(url)+'"></audio>':'<p class="err">Audio file not found.</p>')
+    +'<div class="edit"><div><label>Status</label><select data-f="status">'
+    +opt("pending","Pending",x.review_status)+opt("approved","Approved",x.review_status)+opt("needs_fix","Needs fix",x.review_status)+opt("rejected","Rejected",x.review_status)
+    +'</select></div><div><label>Background noise</label><select data-f="noise"><option value="">Not set</option>'
+    +opt("quiet","Quiet",x.noise_level)+opt("moderate","Moderate",x.noise_level)+opt("loud","Loud",x.noise_level)
+    +'</select></div><div class="full"><label>Transcript (write what is said, keep code-switching as spoken)</label><textarea data-f="transcript"></textarea></div></div>'
+    +'<div class="acts"><button class="btn" data-act="save">Save</button><button class="btn danger" data-act="del">Delete clip</button><span class="msg" aria-live="polite"></span></div></div>';
+  }
+  $("list").addEventListener("click",async function(e){
+    var b=e.target.closest("[data-act]");if(!b)return;
+    var card=b.closest(".card"),id=card.getAttribute("data-id"),row=rows[id],msg=card.querySelector(".msg");
+    if(b.getAttribute("data-act")==="save"){
+      b.disabled=true;
+      var r=await sb.from("recordings").update({
+        review_status:card.querySelector('[data-f="status"]').value,
+        noise_level:card.querySelector('[data-f="noise"]').value||null,
+        transcript:card.querySelector('[data-f="transcript"]').value.trim()||null,
+        reviewed_by:me.id,reviewed_at:new Date().toISOString()
+      }).eq("id",id);
+      b.disabled=false;
+      if(r.error){setErr(msg,"Couldn’t save.")}else{setErr(msg,"Saved",true);loadStats()}
+    }else{
+      if(!b.classList.contains("sure")){b.classList.add("sure");b.textContent="Tap again to delete for good";setTimeout(function(){b.classList.remove("sure");b.textContent="Delete clip"},4000);return}
+      b.disabled=true;
+      var rm=await sb.storage.from("recordings").remove([row.storage_path]);
+      if(rm.error){b.disabled=false;setErr(msg,"Couldn’t delete the audio file.");return}
+      var dl=await sb.from("recordings").delete().eq("id",id);
+      if(dl.error){b.disabled=false;setErr(msg,"Audio deleted but the record wasn’t. Try again.");return}
+      card.remove();loadStats();
+    }
+  });
+  $("more").addEventListener("click",function(){page++;loadList(false)});
+  $("refresh").addEventListener("click",function(){loadStats();loadList(true)});
+  $("fStatus").addEventListener("change",function(){loadList(true)});
+  $("fLang").addEventListener("change",function(){loadList(true)});
+
+  // ---- erase a contributor ----
+  var armed=false;
+  $("eBtn").addEventListener("click",async function(){
+    var m=$("eMsg"),code=$("eCode").value.trim().toUpperCase();
+    if(!/^SAU-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)){setErr(m,"Enter the code in the form SAU-XXXX-XXXX.");return}
+    if(!armed){armed=true;this.classList.add("sure");this.textContent="Tap again to erase";setTimeout(function(){armed=false;$("eBtn").classList.remove("sure");$("eBtn").textContent="Erase everything"},4000);return}
+    armed=false;this.classList.remove("sure");this.textContent="Erase everything";this.disabled=true;
+    var r=await sb.rpc("erase_contributor",{p_code:code});
+    if(r.error){this.disabled=false;setErr(m,"Couldn’t erase: "+r.error.message);return}
+    var paths=r.data||[];
+    if(paths.length){var rm=await sb.storage.from("recordings").remove(paths);if(rm.error){this.disabled=false;setErr(m,"Database cleared but some audio files weren’t removed. Delete them in Supabase Storage.");return}}
+    this.disabled=false;setErr(m,"Erased "+paths.length+" clip(s) for "+code+".",true);
+    $("eCode").value="";loadStats();loadList(true);
+  });
+
+  // ---- start ----
+  sb.auth.getSession().then(function(r){
+    if(r.data&&r.data.session)enter(r.data.session.user);else showLogin();
+  });
+})();
+</script>
+</body>
+</html>
