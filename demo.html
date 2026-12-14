@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Talk to Sauti | Sauti AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f8f5ee;--surface:#fffdf9;--ink:#12302b;--muted:#5d6e68;--line:#e2dac8;--brand:#0f4c43;--brand-ink:#fff;--rec:#c9561e;--chip:#eee6d4;--me:#0f4c43;--me-ink:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1a17;--surface:#12251f;--ink:#f3eee2;--muted:#9db3ab;--line:#24413a;--brand:#2fd9a4;--brand-ink:#06201a;--rec:#f08a3c;--chip:#1a342d;--me:#2fd9a4;--me-ink:#06201a;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Instrument Sans",system-ui,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.app{max-width:640px;margin:0 auto;height:100%;display:flex;flex-direction:column;padding:14px 18px 16px}
+header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.logo{font:800 1.4rem "Bricolage Grotesque",sans-serif;color:var(--brand)}
+.sub{color:var(--muted);font-size:.9rem}
+.chips{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label{padding:8px 16px;border-radius:99px;background:var(--chip);cursor:pointer;font-weight:600;font-size:.95rem}
+.chips input:checked+label{background:var(--brand);color:var(--brand-ink)}
+.chips input:focus-visible+label{outline:3px solid var(--rec);outline-offset:2px}
+.log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:6px 2px 12px}
+.b{max-width:85%;padding:11px 15px;border-radius:18px;background:var(--surface);border:1px solid var(--line);white-space:pre-wrap}
+.b.me{align-self:flex-end;background:var(--me);color:var(--me-ink);border-color:transparent}
+.hello{color:var(--muted);text-align:center;margin:auto;max-width:28em}
+.status{text-align:center;color:var(--muted);min-height:1.6em;font-size:.95rem}
+.status.err{color:var(--rec);font-weight:500}
+.stage{position:relative;display:grid;place-items:center;height:130px}
+.ring{position:absolute;width:92px;height:92px;border-radius:50%;border:2px solid var(--rec);opacity:0}
+.stage.on .ring{animation:p 1.6s infinite}.stage.on .ring+.ring{animation-delay:.5s}
+@keyframes p{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.8);opacity:0}}
+.mic{position:relative;z-index:2;width:84px;height:84px;border-radius:50%;border:0;background:var(--rec);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 8px 22px rgba(201,86,30,.35)}
+.mic:disabled{opacity:.5;cursor:not-allowed}
+.mic .sq{display:none;width:26px;height:26px;border-radius:6px;background:#fff}
+.stage.on .mic svg{display:none}.stage.on .mic .sq{display:block}
+.type{display:flex;gap:8px}
+input[type=text],input[type=password]{flex:1;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
+.btn{border:0;border-radius:12px;padding:12px 18px;font:600 1rem "Instrument Sans",sans-serif;background:var(--brand);color:var(--brand-ink);cursor:pointer}
+.btn:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--rec);outline-offset:2px}
+.pass{display:none;gap:8px;margin-bottom:10px}.pass.on{display:flex}
+.note{font-size:.8rem;color:var(--muted);text-align:center;margin-top:10px}
+@media (prefers-reduced-motion:reduce){.stage.on .ring{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><div class="logo">Sauti AI</div><div class="sub">Talk to Sauti</div></header>
+  <div class="chips" id="langs" role="radiogroup" aria-label="Language">
+    <input type="radio" name="lang" id="l-pcm" value="pcm" checked><label for="l-pcm">Pidgin</label>
+    <input type="radio" name="lang" id="l-ig" value="ig"><label for="l-ig">Igbo</label>
+    <input type="radio" name="lang" id="l-en" value="en"><label for="l-en">English</label>
+  </div>
+  <div class="pass" id="pass"><input type="password" id="passIn" placeholder="Demo passcode" aria-label="Demo passcode"><button class="btn" id="passGo">Unlock</button></div>
+  <div class="log" id="log" aria-live="polite"><p class="hello" id="hello">Tap the orange button and talk. Sauti answers in your language, out loud.</p></div>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="stage" id="stage"><span class="ring"></span><span class="ring"></span>
+    <button class="mic" id="mic" type="button" aria-label="Start talking">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span class="sq"></span>
+    </button>
+  </div>
+  <div class="type"><input type="text" id="txt" placeholder="Or type here" aria-label="Type a message" autocomplete="off"><button class="btn" id="send">Send</button></div>
+  <p class="note">Demo. Speech recognition and voices come from existing Nigerian speech models. Sauti AI collects the real-world voice data that makes them better.</p>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var cfg={stt:false,tts:false,passcode:false},passcode="",history=[],busy=false,listening=false,rec=null,chunks=[],stream=null,sr=null,player=null;
+  function lang(){return document.querySelector('input[name="lang"]:checked').value}
+  function status(t,err){$("status").textContent=t;$("status").className="status"+(err?" err":"")}
+  function bubble(text,me){
+    var h=$("hello");if(h)h.remove();
+    var d=document.createElement("div");d.className="b"+(me?" me":"");d.textContent=text;$("log").appendChild(d);$("log").scrollTop=1e9;
+  }
+  function call(path,opts){
+    opts=opts||{};opts.headers=opts.headers||{};
+    if(passcode)opts.headers["x-demo-passcode"]=passcode;
+    return fetch(path,opts).then(function(r){
+      if(r.status===401){$("pass").classList.add("on");throw new Error("passcode")}
+      return r;
+    });
+  }
+  fetch("/api/config").then(function(r){return r.json()}).then(function(c){cfg=c;if(c.passcode)$("pass").classList.add("on")}).catch(function(){});
+  $("passGo").addEventListener("click",function(){passcode=$("passIn").value;$("pass").classList.remove("on");status("Unlocked. Tap the orange button.")});
+
+  function setBusy(b){busy=b;$("mic").disabled=b;$("send").disabled=b}
+
+  // ---- the conversation loop ----
+  function say(text){
+    history.push({role:"user",content:text});bubble(text,true);
+    setBusy(true);status("Thinking…");
+    call("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lang:lang(),messages:history})})
+    .then(function(r){if(!r.ok)throw new Error("chat");return r.json()})
+    .then(function(d){
+      var reply=d.reply||"";if(!reply)throw new Error("empty");
+      history.push({role:"assistant",content:reply});bubble(reply,false);
+      return speak(reply);
+    })
+    .catch(function(e){if(e.message!=="passcode")status("Something went wrong. Try again.",true)})
+    .then(function(){setBusy(false)});
+  }
+
+  function browserSpeak(text){
+    return new Promise(function(done){
+      if(!window.speechSynthesis){done();return}
+      var u=new SpeechSynthesisUtterance(text);u.lang="en-NG";u.onend=done;u.onerror=done;
+      speechSynthesis.cancel();speechSynthesis.speak(u);
+    });
+  }
+  function speak(text){
+    status("Speaking…");
+    var fin=function(){status("Tap the orange button to reply.")};
+    if(!cfg.tts)return browserSpeak(text).then(fin);
+    return call("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lang:lang(),text:text})})
+    .then(function(r){if(!r.ok)throw new Error("tts");return r.blob()})
+    .then(function(b){
+      return new Promise(function(done){
+        if(player){player.pause()}
+        player=new Audio(URL.createObjectURL(b));player.onended=done;player.onerror=done;player.play().catch(done);
+      });
+    })
+    .catch(function(){return browserSpeak(text)})
+    .then(fin);
+  }
+
+  // ---- listening ----
+  function stopStream(){if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}}
+  function ui(on){listening=on;$("stage").classList.toggle("on",on);$("mic").setAttribute("aria-label",on?"Stop and send":"Start talking")}
+
+  function startServerRecording(){
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){
+      stream=s;chunks=[];rec=new MediaRecorder(s);
+      rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
+      rec.onstop=function(){
+        stopStream();
+        var blob=new Blob(chunks,{type:rec.mimeType||"audio/webm"});
+        if(blob.size<1500){status("I didn’t catch that. Try again.",true);return}
+        setBusy(true);status("Listening to what you said…");
+        call("/api/stt?lang="+lang(),{method:"POST",headers:{"Content-Type":"application/octet-stream","x-audio-type":blob.type},body:blob})
+        .then(function(r){if(!r.ok)throw new Error("stt");return r.json()})
+        .then(function(d){
+          setBusy(false);
+          if(!d.text){status("I didn’t catch that. Try again.",true);return}
+          say(d.text);
+        })
+        .catch(function(e){setBusy(false);if(e.message!=="passcode")status("Couldn’t hear you. Try again or type.",true)});
+      };
+      rec.start();ui(true);status("Listening… tap again when you finish.");
+    }).catch(function(){status("Allow microphone access, or type instead.",true)});
+  }
+  function startBrowserRecognition(){
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){status("Voice input isn’t set up on this browser. Please type.",true);return}
+    sr=new SR();sr.lang="en-NG";sr.interimResults=false;
+    sr.onresult=function(e){var t=e.results[0][0].transcript;ui(false);say(t)};
+    sr.onerror=function(){ui(false);status("I didn’t catch that. Try again or type.",true)};
+    sr.onend=function(){ui(false)};
+    sr.start();ui(true);status("Listening…");
+  }
+  $("mic").addEventListener("click",function(){
+    if(busy)return;
+    if(window.speechSynthesis)speechSynthesis.cancel();
+    if(player)player.pause();
+    if(listening){
+      if(cfg.stt&&rec&&rec.state!=="inactive"){rec.stop();ui(false)}
+      else if(sr){sr.stop()}
+      return;
+    }
+    if(cfg.stt&&window.MediaRecorder)startServerRecording();else startBrowserRecognition();
+  });
+
+  function sendTyped(){var t=$("txt").value.trim();if(!t||busy)return;$("txt").value="";say(t)}
+  $("send").addEventListener("click",sendTyped);
+  $("txt").addEventListener("keydown",function(e){if(e.key==="Enter")sendTyped()});
+  document.getElementById("langs").addEventListener("change",function(){history=[];status("Language changed. Say something.")});
+})();
+</script>
+</body>
+</html>
