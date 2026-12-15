@@ -163,9 +163,11 @@ audio{width:100%;margin:4px 0 10px}
     var data=r.data||[];
     if(reset&&!data.length){$("list").innerHTML='<div class="empty">No clips match this filter.</div>';$("more").hidden=true;return}
     var urls={};
-    if(data.length){
-      var su=await sb.storage.from("recordings").createSignedUrls(data.map(function(x){return x.storage_path}),3600);
-      (su.data||[]).forEach(function(u){urls[u.path]=u.signedUrl})
+    for(var bk of ["incoming","recordings"]){
+      var ps=data.filter(function(x){return (x.stored_in||"recordings")===bk}).map(function(x){return x.storage_path});
+      if(!ps.length)continue;
+      var su=await sb.storage.from(bk).createSignedUrls(ps,3600);
+      (su.data||[]).forEach(function(u){if(u.signedUrl)urls[u.path]=u.signedUrl});
     }
     var html="";
     data.forEach(function(x){rows[x.id]=x;html+=card(x,urls[x.storage_path])});
@@ -177,7 +179,7 @@ audio{width:100%;margin:4px 0 10px}
   function card(x,url){
     var c=x.contributors||{};
     return '<div class="card" data-id="'+x.id+'">'
-    +'<div class="meta"><span class="tag '+esc(x.review_status)+'">'+esc(x.review_status.replace("_"," "))+'</span>'
+    +'<div class="meta"><span class="tag '+esc(x.review_status)+'">'+esc(x.review_status.replace("_"," "))+'</span><span class="tag">'+(x.stored_in==="incoming"?"waiting room":"in dataset")+'</span>'
     +'<span>'+new Date(x.created_at).toLocaleString()+'</span><span>'+fmt(x.duration_sec)+'</span>'
     +'<span>'+esc((x.languages||[]).join(", "))+'</span><span>'+esc(x.environment||"place not given")+'</span>'
     +'<span>'+esc(c.state||"state not given")+'</span><span>'+esc(c.code||"")+'</span></div>'
@@ -195,18 +197,38 @@ audio{width:100%;margin:4px 0 10px}
     var card=b.closest(".card"),id=card.getAttribute("data-id"),row=rows[id],msg=card.querySelector(".msg");
     if(b.getAttribute("data-act")==="save"){
       b.disabled=true;
+      var status=card.querySelector('[data-f="status"]').value;
+      var want=status==="approved"?"recordings":"incoming",from=row.stored_in||"recordings",moved=false;
+      if(from!==want){
+        var cp=await sb.storage.from(from).copy(row.storage_path,row.storage_path,{destinationBucket:want});
+        if(cp.error&&!/exist|duplicate/i.test(cp.error.message||"")){b.disabled=false;setErr(msg,"Couldn’t move the audio file.");return}
+        moved=true;
+      }
       var r=await sb.from("recordings").update({
-        review_status:card.querySelector('[data-f="status"]').value,
+        review_status:status,stored_in:want,
         noise_level:card.querySelector('[data-f="noise"]').value||null,
         transcript:card.querySelector('[data-f="transcript"]').value.trim()||null,
         reviewed_by:me.id,reviewed_at:new Date().toISOString()
       }).eq("id",id);
-      b.disabled=false;
-      if(r.error){setErr(msg,"Couldn’t save.")}else{setErr(msg,"Saved",true);loadStats()}
+      if(r.error){
+        if(moved)await sb.storage.from(want).remove([row.storage_path]);
+        b.disabled=false;setErr(msg,"Couldn’t save.");return;
+      }
+      if(moved){
+        await sb.storage.from(from).remove([row.storage_path]);
+        row.stored_in=want;
+        var su2=await sb.storage.from(want).createSignedUrl(row.storage_path,3600);
+        var au=card.querySelector("audio");if(au&&su2.data)au.src=su2.data.signedUrl;
+      }
+      row.review_status=status;
+      var tags=card.querySelectorAll(".meta .tag");
+      if(tags[0]){tags[0].className="tag "+status;tags[0].textContent=status.replace("_"," ")}
+      if(tags[1])tags[1].textContent=want==="incoming"?"waiting room":"in dataset";
+      b.disabled=false;setErr(msg,want==="recordings"?"Approved and moved into the dataset":"Saved",true);loadStats();
     }else{
       if(!b.classList.contains("sure")){b.classList.add("sure");b.textContent="Tap again to delete for good";setTimeout(function(){b.classList.remove("sure");b.textContent="Delete clip"},4000);return}
       b.disabled=true;
-      var rm=await sb.storage.from("recordings").remove([row.storage_path]);
+      var rm=await sb.storage.from(row.stored_in||"recordings").remove([row.storage_path]);
       if(rm.error){b.disabled=false;setErr(msg,"Couldn’t delete the audio file.");return}
       var dl=await sb.from("recordings").delete().eq("id",id);
       if(dl.error){b.disabled=false;setErr(msg,"Audio deleted but the record wasn’t. Try again.");return}
@@ -228,7 +250,7 @@ audio{width:100%;margin:4px 0 10px}
     var r=await sb.rpc("erase_contributor",{p_code:code});
     if(r.error){this.disabled=false;setErr(m,"Couldn’t erase: "+r.error.message);return}
     var paths=r.data||[];
-    if(paths.length){var rm=await sb.storage.from("recordings").remove(paths);if(rm.error){this.disabled=false;setErr(m,"Database cleared but some audio files weren’t removed. Delete them in Supabase Storage.");return}}
+    if(paths.length){var rm=await sb.storage.from("recordings").remove(paths);var rm2=await sb.storage.from("incoming").remove(paths);if(rm.error||rm2.error){this.disabled=false;setErr(m,"Database cleared but some audio files weren’t removed. Delete them in Supabase Storage.");return}}
     this.disabled=false;setErr(m,"Erased "+paths.length+" clip(s) for "+code+".",true);
     $("eCode").value="";loadStats();loadList(true);
   });
@@ -248,7 +270,7 @@ audio{width:100%;margin:4px 0 10px}
     var m=$("xMsg"),btn=this;btn.disabled=true;setErr(m,"Collecting approved clips…",true);
     var all=[],from=0;
     for(;;){
-      var r=await sb.from("recordings").select("id,storage_path,transcript,languages,environment,noise_level,duration_sec,contributors(code,state,age_range,gender)").eq("review_status","approved").not("transcript","is",null).order("created_at").range(from,from+999);
+      var r=await sb.from("recordings").select("id,storage_path,transcript,languages,environment,noise_level,duration_sec,contributors(code,state,age_range,gender)").eq("review_status","approved").eq("stored_in","recordings").not("transcript","is",null).order("created_at").range(from,from+999);
       if(r.error){btn.disabled=false;setErr(m,"Couldn’t read clips: "+r.error.message);return}
       all=all.concat(r.data);if(r.data.length<1000)break;from+=1000;
     }
