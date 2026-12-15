@@ -338,7 +338,7 @@ audio{width:100%;margin:6px 0 14px}
     var type=(state.blob.type||"audio/webm").split(";")[0];
     var ext=type.indexOf("mp4")>-1?"m4a":type.indexOf("ogg")>-1?"ogg":type.indexOf("wav")>-1?"wav":"webm";
     var path=state.path||(state.path=state.code+"/"+crypto.randomUUID()+"."+ext);
-    var up=state.uploaded?Promise.resolve({}):sb.storage.from("recordings").upload(path,state.blob,{contentType:type,upsert:false}).then(function(r){if(r.error)throw r.error;state.uploaded=true;return r});
+    var up=state.uploaded?Promise.resolve({}):sb.storage.from("incoming").upload(path,state.blob,{contentType:type,upsert:false}).then(function(r){if(r.error)throw r.error;state.uploaded=true;return r});
     up.then(function(){
       return sb.rpc("add_recording",{p_code:state.code,p_prompt_id:state.cur&&state.cur.id||null,p_storage_path:path,p_mime_type:type,p_duration_sec:Math.round(state.secs*10)/10,p_size_bytes:state.blob.size,p_environment:state.env,p_device:navigator.userAgent});
     }).then(function(r){
