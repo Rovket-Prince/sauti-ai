@@ -88,6 +88,13 @@ audio{width:100%;margin:4px 0 10px}
   <p style="text-align:center"><button class="btn ghost" id="more" hidden>Load more</button></p>
 
   <div class="card" style="margin-top:30px">
+    <h3 style="margin-bottom:6px">Export for training</h3>
+    <p class="prompt">Downloads a file listing every approved clip that has a transcript, with a download link for each audio file and a speaker-safe split into train, dev and test. Links work for 7 days. Keep this file private.</p>
+    <div class="acts"><button class="btn" id="xBtn">Export approved clips</button></div>
+    <p class="err" id="xMsg" aria-live="polite"></p>
+  </div>
+
+  <div class="card">
     <h3 style="margin-bottom:6px">Erase a contributor</h3>
     <p class="prompt">For deletion requests. Enter their code and all their clips and details are removed, audio files included.</p>
     <div class="erase"><div><label for="eCode">Contributor code</label><input id="eCode" placeholder="SAU-XXXX-XXXX"></div><button class="btn danger" id="eBtn">Erase everything</button></div>
@@ -224,6 +231,43 @@ audio{width:100%;margin:4px 0 10px}
     if(paths.length){var rm=await sb.storage.from("recordings").remove(paths);if(rm.error){this.disabled=false;setErr(m,"Database cleared but some audio files weren’t removed. Delete them in Supabase Storage.");return}}
     this.disabled=false;setErr(m,"Erased "+paths.length+" clip(s) for "+code+".",true);
     $("eCode").value="";loadStats();loadList(true);
+  });
+
+  // ---- export for training ----
+  function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+  // Whole speakers go to one split only, so the test score is honest.
+  // About 10% of speakers go to test and 10% to dev (at least one each once there are 3 or more speakers).
+  function assignSplits(by){
+    var codes=Object.keys(by).sort(function(a,b){return hash(a)-hash(b)});
+    var n=codes.length,split={};
+    var nTest=n>=3?Math.max(1,Math.round(n*0.1)):0,nDev=n>=3?Math.max(1,Math.round(n*0.1)):0;
+    codes.forEach(function(c,i){split[c]=i>=n-nTest?"test":i>=n-nTest-nDev?"dev":"train"});
+    return split;
+  }
+  $("xBtn").addEventListener("click",async function(){
+    var m=$("xMsg"),btn=this;btn.disabled=true;setErr(m,"Collecting approved clips…",true);
+    var all=[],from=0;
+    for(;;){
+      var r=await sb.from("recordings").select("id,storage_path,transcript,languages,environment,noise_level,duration_sec,contributors(code,state,age_range,gender)").eq("review_status","approved").not("transcript","is",null).order("created_at").range(from,from+999);
+      if(r.error){btn.disabled=false;setErr(m,"Couldn’t read clips: "+r.error.message);return}
+      all=all.concat(r.data);if(r.data.length<1000)break;from+=1000;
+    }
+    all=all.filter(function(x){return x.contributors&&(x.transcript||"").trim()});
+    if(!all.length){btn.disabled=false;setErr(m,"No approved clips with a transcript yet. Approve some first.");return}
+    var by={};all.forEach(function(x){(by[x.contributors.code]=by[x.contributors.code]||[]).push(x)});
+    var split=assignSplits(by),urls={};
+    for(var i=0;i<all.length;i+=200){
+      var su=await sb.storage.from("recordings").createSignedUrls(all.slice(i,i+200).map(function(x){return x.storage_path}),604800);
+      (su.data||[]).forEach(function(u){if(u.signedUrl)urls[u.path]=u.signedUrl});
+    }
+    var rows=all.filter(function(x){return urls[x.storage_path]}).map(function(x){var c=x.contributors;
+      return{id:x.id,audio_url:urls[x.storage_path],text:x.transcript.trim(),languages:x.languages,environment:x.environment,noise_level:x.noise_level,duration_sec:x.duration_sec,speaker:c.code,state:c.state,age_range:c.age_range,gender:c.gender,split:split[c.code]}});
+    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(function(x){return JSON.stringify(x)}).join("\n")],{type:"application/jsonl"}));
+    a.download="sauti_manifest.jsonl";document.body.appendChild(a);a.click();a.remove();
+    var sum={};rows.forEach(function(x){var k=sum[x.split]=sum[x.split]||{n:0,sp:{},sec:0};k.n++;k.sp[x.speaker]=1;k.sec+=Number(x.duration_sec)||0});
+    var txt=["train","dev","test"].map(function(k){var v=sum[k];return v?k+": "+v.n+" clips, "+Object.keys(v.sp).length+" speakers, "+(v.sec/60).toFixed(1)+" min":k+": none"}).join(" | ");
+    btn.disabled=false;
+    setErr(m,"Downloaded "+rows.length+" clips. "+txt+(Object.keys(by).length<3?" (You need at least 3 different speakers for a proper dev and test set.)":""),true);
   });
 
   // ---- start ----
